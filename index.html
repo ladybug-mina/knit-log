@@ -51,7 +51,8 @@ const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 const opt=(a,s)=>a.map(x=>`<option ${x==s?'selected':''}>${esc(x)}</option>`).join('');
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('knitlog',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function load(){try{const d=await idb();const v=await new Promise(r=>{const g=d.transaction('kv').objectStore('kv').get('d');g.onsuccess=()=>r(g.result);g.onerror=()=>r(null)});if(v)D=v}catch(e){}}
-async function save(){try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(D,'d')}catch(e){}}
+async function putLocal(){try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(D,'d')}catch(e){}}
+async function save(){await putLocal();schedSync()}
 const types=()=>D.types||(D.types=['의류','가방','잡화','인형']);
 const Y=id=>D.yarns.find(y=>y.id==id);
 const used=id=>D.projects.reduce((s,p)=>s+(p.use||[]).filter(u=>u.y==id).reduce((a,u)=>a+(+u.g||0),0),0);
@@ -62,7 +63,8 @@ const pcost=p=>(p.use||[]).reduce((s,u)=>{const y=Y(u.y);return s+(y?(+u.balls?(
 const yname=y=>[y.brand,y.name,y.color].filter(Boolean).join(' ')||'(이름 없음)';
 function dlg(h){const d=$('#d');d.innerHTML=h;if(!d.open)d.showModal()}
 const closeD=()=>$('#d').close();
-function render(){
+function render(){render0();if(tab=='s')cloudUI()}
+function render0(){
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
  $('#fab').style.display=tab=='s'?'none':'';$('#q').style.display=tab=='s'?'none':'';$('#sf').style.display=tab=='p'?'':'none';
  $('#stores').innerHTML=[...new Set(D.yarns.map(y=>y.store).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
@@ -78,15 +80,30 @@ function render(){
   const cnt=f=>{const m={};P.forEach(p=>{const k=f(p);m[k]=(m[k]||0)+1});return m};
   const bars=(m,pct)=>{let e=Object.entries(m);if(pct)e.sort((a,b)=>b[1]-a[1]);const t=e.reduce((s,x)=>s+x[1],0),mx=Math.max(...e.map(x=>x[1]));return e.length?e.map(([k,v])=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(k)}</span><span style="color:var(--mu)">${v}개${pct?' · '+Math.round(v/t*100)+'%':''}</span></div><div class="bar"><i style="width:${v/(pct?t:mx)*100}%"></i></div></div>`).join(''):'<p style="color:var(--mu);font-size:13px">아직 데이터가 없어요</p>'};
   const yr=cnt(p=>(p.end||p.start||'').slice(0,4)||'날짜 미입력');
+  const avgBars=fn=>{const m={};rt.forEach(p=>{[...new Set([].concat(fn(p)).filter(Boolean))].forEach(k=>{(m[k]=m[k]||[]).push(+p.rating)})});const e=Object.entries(m).map(([k,a])=>[k,a.reduce((s,x)=>s+x,0)/a.length,a.length]).sort((a,b)=>b[1]-a[1]);return e.length?e.map(([k,v,n])=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(k)}</span><span style="color:var(--mu)">★${v.toFixed(1)} · ${n}개</span></div><div class="bar"><i style="width:${v/5*100}%;background:#e8a317"></i></div></div>`).join(''):'<p style="color:var(--mu);font-size:13px">데이터가 없어요</p>'};
+  const yo=p=>(p.use||[]).map(u=>Y(u.y)).filter(Boolean);
+  const dist=Object.fromEntries([5,4,3,2,1].map(n=>[n+'점',rt.filter(p=>+p.rating==n).length]));
+  const hi=rt.filter(p=>+p.rating>=4&&+p.hours),lo=rt.filter(p=>+p.rating<=3&&+p.hours),av=a=>a.reduce((s,p)=>s+ +p.hours,0)/a.length;
+  const ana=rt.length?`<h3 style="margin-top:22px">⭐ 만족도 분석 <span class="b">${rt.length}개 작품</span></h3><div style="font-size:12px;color:var(--mu)">작품 수가 적으면 참고용으로만 보세요</div>
+  <b style="font-size:13px">별점 분포</b>${bars(dist,false)}
+  <b style="font-size:13px">작품 종류별 평균</b>${avgBars(p=>p.type||'미분류')}
+  <b style="font-size:13px">바늘별 평균</b>${avgBars(p=>p.ntype||'미지정')}
+  <b style="font-size:13px">실 브랜드별 평균</b>${avgBars(p=>yo(p).map(y=>y.brand))}
+  <b style="font-size:13px">실 소재별 평균</b>${avgBars(p=>yo(p).map(y=>y.fiber))}
+  ${hi.length&&lo.length?`<p style="font-size:14px">4점 이상 작품은 평균 <b>${av(hi).toFixed(1)}시간</b>, 3점 이하 작품은 평균 <b>${av(lo).toFixed(1)}시간</b> 걸렸어요.</p>`:''}`:'<p style="color:var(--mu);margin-top:20px">만족도(별점)를 입력한 작품이 생기면 여기에 분석이 나와요.</p>';
   L.innerHTML=`<div class="st"><div><b>${P.length}</b>전체 작품</div><div><b>${done}</b>완성</div><div><b>${Math.round(hrs*10)/10}시간</b>총 뜨개시간</div><div><b>${avg}${avg!='-'?' ★':''}</b>평균 만족도</div><div><b>${won(buy)}</b>실 구입 총액</div><div><b>${D.yarns.length}</b>등록한 실</div></div>
   <h3 style="margin-top:18px">연도별 작품 수</h3><div style="font-size:12px;color:var(--mu)">완성일 기준 (없으면 시작일)</div>${bars(yr,false)}
   <h3 style="margin-top:18px">작품 종류 비율</h3>${bars(cnt(p=>p.type||'미분류'),true)}
-  <h3 style="margin-top:18px">대바늘 · 코바늘 비율</h3>${bars(cnt(p=>p.ntype||'미지정'),true)}
-  <h3 style="margin-top:18px">백업 / 복원</h3><p style="color:var(--mu);font-size:13px">데이터는 이 브라우저에만 저장돼요. 가끔 백업 텍스트를 복사해 메모 앱 등에 보관하세요 (사진 포함이라 길 수 있어요).</p>
-  <div class="r"><button onclick="bk()">백업 복사</button><button class="g" onclick="rs()">복원</button></div><textarea id="bx" rows="4" style="margin-top:8px;display:none"></textarea>`;
+  <h3 style="margin-top:18px">대바늘 · 코바늘 비율</h3>${bars(cnt(p=>p.ntype||'미지정'),true)}${ana}
+  <h3 style="margin-top:22px">☁️ 클라우드 동기화</h3><div id="cloud"></div>
+  <h3 style="margin-top:22px">백업 / 복원</h3><p style="color:var(--mu);font-size:13px">데이터는 이 브라우저에만 저장돼요. 사진까지 보관하려면 "백업 파일 저장"을 쓰세요. 텍스트 복사는 사진이 빠지는 대신 메모 앱에 들어갈 만큼 짧아요.</p>
+  <div class="r"><button onclick="bkFile()">백업 파일 저장</button><button class="g" onclick="$('#rf').click()">파일에서 복원</button></div><input type="file" id="rf" accept=".json,application/json" style="display:none" onchange="rsFile(this)"><div class="r" style="margin-top:8px"><button class="g" onclick="bk(1)">텍스트 복사 (사진 제외)</button><button class="g" onclick="rs()">텍스트로 복원</button></div><textarea id="bx" rows="4" style="margin-top:8px;display:none"></textarea>`;
  }
 }
-async function bk(){const t=JSON.stringify(D),b=$('#bx');try{await navigator.clipboard.writeText(t);alert('복사했어요')}catch(e){b.style.display='';b.value=t;b.select()}}
+const lite=()=>JSON.stringify({...D,projects:D.projects.map(p=>({...p,photos:[],pdfPages:[]}))});
+async function bk(l){const t=l?lite():JSON.stringify(D),b=$('#bx');try{await navigator.clipboard.writeText(t);alert('복사했어요'+(l?' (사진은 빠져요)':''))}catch(e){b.style.display='';b.value=t;b.select()}}
+async function bkFile(){const blob=new Blob([JSON.stringify(D)],{type:'application/json'}),fn='knit-log-backup-'+new Date().toISOString().slice(0,10)+'.json';let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}if(dl){try{await dl.save({filename:fn,data:blob})}catch(e){if(!e||e.code!='declined')alert('저장하지 못했어요')}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click()}}
+function rsFile(el){const f=el.files[0];el.value='';if(!f)return;const r=new FileReader();r.onload=()=>{try{const v=JSON.parse(r.result);if(!v.yarns||!v.projects)throw 0;D=v;save();render();alert('복원했어요')}catch(e){alert('올바른 백업 파일이 아니에요')}};r.readAsText(f)}
 function rs(){const b=$('#bx');if(b.style.display=='none'){b.style.display='';b.value='';b.placeholder='백업 텍스트를 붙여넣고 다시 [복원]';return}
  try{const v=JSON.parse(b.value);if(!v.yarns||!v.projects)throw 0;D=v;save();render();alert('복원했어요')}catch(e){alert('올바른 백업이 아니에요')}}
 /* project */
@@ -102,7 +119,7 @@ function show(id){const p=D.projects.find(x=>x.id==id),R=(k,v)=>v?`<b>${k}</b><d
  <div class="kv">${R('만족도',+p.rating?'★'.repeat(+p.rating)+'☆'.repeat(5-p.rating):'')}${R('종류',esc(p.type))}${R('기간',period)}${R('뜨개 시간',p.hours?esc(p.hours)+'시간':'')}${R('바늘',needle)}${R('게이지',esc(p.gauge))}${R('사용한 실',yarns)}${R('실 원가',(p.use||[]).length?'약 '+won(pcost(p)):'')}${R('도안 출처',link(p.pat))}${R('영상',(p.videos||[]).map(v=>`<div>▶ ${link(v)}</div>`).join(''))}${R('메모',p.notes?`<div style="white-space:pre-wrap">${esc(p.notes)}</div>`:'')}</div>
  ${np?`<div class="r"><button class="g" onclick="const v=$('#pv');v.style.display=v.style.display=='none'?'':'none'">도안 보기 (${np}쪽)</button><button onclick="dlPdf('${id}')">PDF 다운로드</button></div><div id="pv" class="big" style="display:none">${p.pdfPages.map(s=>`<img src="${s}">`).join('')}</div>`:''}
  <div class="r" style="margin-top:14px"><button class="g" onclick="closeD()">닫기</button><button onclick="pf('${id}')">수정</button><button class="x" onclick="delP('${id}',this)">삭제</button></div>`)}
-function delP(id,b){if(!two(b))return;D.projects=D.projects.filter(p=>p.id!=id);save();closeD();render()}
+function delP(id,b){if(!two(b))return;(D.del=D.del||{})[id]=Date.now();D.projects=D.projects.filter(p=>p.id!=id);save();closeD();render()}
 function pf(id){const p=id?D.projects.find(x=>x.id==id):{id:uid(),name:'',status:'진행중',use:[],photos:[],videos:[]};tmp=JSON.parse(JSON.stringify(p));tmp.isNew=!id;
  dlg(`<h3>${id?'작품 수정':'새 작품'}</h3>
  <label>이름<input id="f_name" value="${esc(tmp.name)}"></label>
@@ -119,7 +136,7 @@ function rUse(){$('#use').innerHTML=tmp.use.map((u,i)=>`<div class="ur"><select 
 function rPh(){$('#ph').innerHTML=tmp.photos.map((s,i)=>`<div><img src="${s}"><span onclick="tmp.photos.splice(${i},1);rPh()">✕</span></div>`).join('')}
 function addPh(el){[...el.files].forEach(f=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);tmp.photos.push(c.toDataURL('image/jpeg',.8));rPh()};im.src=r.result};r.readAsDataURL(f)});el.value=''}
 const typeOpts=c=>{if(c&&!types().includes(c))types().push(c);return '<option value="">선택</option>'+opt(types(),c)+'<option value="__new">+ 종류 추가…</option>'};
-function addType(){const n=$('#nt_i').value.trim();if(!n)return;if(!types().includes(n))types().push(n);save();$('#f_type').innerHTML=typeOpts(n);$('#f_type').value=n;$('#nt').style.display='none';$('#nt_i').value=''}
+function addType(){const n=$('#nt_i').value.trim();if(!n)return;if(!types().includes(n))types().push(n);D.tut=Date.now();save();$('#f_type').innerHTML=typeOpts(n);$('#f_type').value=n;$('#nt').style.display='none';$('#nt_i').value=''}
 function rPp(){tmp.pdfPages=tmp.pdfPages||[];$('#pp').innerHTML=tmp.pdfPages.map((s,i)=>`<div><img src="${s}"><span onclick="tmp.pdfPages.splice(${i},1);rPp()">✕</span></div>`).join('');$('#ppn').textContent=tmp.pdfPages.length?tmp.pdfPages.length+'쪽':''}
 const loadSrc=s=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=s});
 async function addPp(el){const fs=[...el.files];el.value='';for(const f of fs){const s=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});const im=await loadSrc(s),k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);tmp.pdfPages.push(c.toDataURL('image/jpeg',.85))}rPp()}
@@ -127,7 +144,7 @@ async function dlPdf(id){const p=D.projects.find(x=>x.id==id);if(!p||!p.pdfPages
 function rStars(){const r=+tmp.rating||0;$('#stars').innerHTML=[1,2,3,4,5].map(i=>`<span onclick="tmp.rating=tmp.rating==${i}?0:${i};rStars()" style="font-size:32px;cursor:pointer;margin-right:4px;color:${i<=r?'#e8a317':'var(--ln)'}">★</span>`).join('')}
 function saveP(){const g=i=>$('#f_'+i).value.trim();if(!g('name'))return alert('이름을 입력하세요');
  Object.assign(tmp,{name:g('name'),status:g('status'),type:g('type')=='__new'?'':g('type'),ntype:g('ntype'),hours:g('hours'),start:g('start'),end:g('end'),needle:g('needle'),gauge:g('gauge'),pat:g('pat'),notes:g('notes'),videos:g('vid').split('\n').map(s=>s.trim()).filter(Boolean),use:tmp.use.filter(u=>u.y)});
- const n=tmp.isNew;delete tmp.isNew;if(n)D.projects.unshift(tmp);else D.projects=D.projects.map(p=>p.id==tmp.id?tmp:p);save();closeD();render()}
+ const n=tmp.isNew;delete tmp.isNew;tmp.ut=Date.now();if(n)D.projects.unshift(tmp);else D.projects=D.projects.map(p=>p.id==tmp.id?tmp:p);save();closeD();render()}
 /* yarn */
 function yf(id){const y=id?D.yarns.find(x=>x.id==id):{id:uid()};tmp=JSON.parse(JSON.stringify(y));tmp.isNew=!id;
  const F=(k,l,t='text',ph='')=>`<label>${l}<input id="y_${k}" type="${t}" value="${esc(tmp[k])}" placeholder="${ph}" ${k=='store'?'list="stores"':''}></label>`;
@@ -138,9 +155,45 @@ function yf(id){const y=id?D.yarns.find(x=>x.id==id):{id:uid()};tmp=JSON.parse(J
  <div class="r"><button class="g" onclick="closeD()">취소</button><button onclick="saveY()">저장</button>${id?`<button class="x" onclick="delY('${id}',this)">삭제</button>`:''}</div>`)}
 function saveY(){['brand','name','weight','fiber','gpb','mpb','price','store','date','link','notes'].forEach(k=>tmp[k]=$('#y_'+k).value.trim());
  if(!tmp.brand&&!tmp.name)return alert('브랜드나 실 이름을 입력하세요');
- const n=tmp.isNew;delete tmp.isNew;if(n)D.yarns.unshift(tmp);else D.yarns=D.yarns.map(y=>y.id==tmp.id?tmp:y);save();closeD();render()}
-function delY(id,b){if(!two(b))return;D.yarns=D.yarns.filter(y=>y.id!=id);save();closeD();render()}
+ const n=tmp.isNew;delete tmp.isNew;tmp.ut=Date.now();if(n)D.yarns.unshift(tmp);else D.yarns=D.yarns.map(y=>y.id==tmp.id?tmp:y);save();closeD();render()}
+function delY(id,b){if(!two(b))return;(D.del=D.del||{})[id]=Date.now();D.yarns=D.yarns.filter(y=>y.id!=id);save();closeD();render()}
+const SB_URL='',SB_KEY='';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return ''}};
+const cfg=()=>({u:(SB_URL||ls('sbu')).replace(/\/+$/,''),k:SB_KEY||ls('sbk')});
+let SYN=false,syT;
+function schedSync(){if(SYN||!ls('sbt'))return;clearTimeout(syT);syT=setTimeout(()=>sync(true),4000)}
+function setCs(m){const e=$('#cs');if(e)e.textContent=m}
+function setSes(j){ls('sbt',j.access_token);ls('sbr',j.refresh_token);ls('sbx',String(Date.now()+(j.expires_in||3600)*1000));if(j.user){ls('sbi',j.user.id);ls('sbe',j.user.email||'')}}
+function logout(){['sbt','sbr','sbx','sbi','sbe'].forEach(k=>ls(k,null))}
+async function auth(kind,email,pw){const c=cfg(),r=await fetch(c.u+'/auth/v1/'+(kind=='signup'?'signup':'token?grant_type=password'),{method:'POST',headers:{apikey:c.k,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})}),j=await r.json();if(!r.ok)throw new Error(j.msg||j.error_description||j.message||'실패');if(!j.access_token)return 'confirm';setSes(j);return 'ok'}
+async function token(){if(!ls('sbt'))return '';if(Date.now()<+ls('sbx')-60000)return ls('sbt');const c=cfg(),r=await fetch(c.u+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:c.k,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:ls('sbr')})}),j=await r.json();if(!r.ok){logout();throw new Error('다시 로그인해 주세요')}setSes(j);return j.access_token}
+async function sb(method,path,body,hdr){const c=cfg(),tok=await token(),r=await fetch(c.u+path,{method,headers:Object.assign({apikey:c.k,Authorization:'Bearer '+(tok||c.k),'Content-Type':'application/json'},hdr||{}),body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error((await r.text()).slice(0,150));const t=await r.text();return t?JSON.parse(t):null}
+async function sync(quiet){if(SYN)return;SYN=true;setCs('동기화 중…');try{
+ const uid=ls('sbi');D.del=D.del||{};
+ const rows=await sb('GET','/rest/v1/knit_items?select=id,kind,ut'),cm=new Map(rows.map(r=>[r.id,r]));
+ let pulled=0,pushed=0;const need=[];
+ for(const r of rows){const t=+r.ut;
+  if(r.kind=='del'){D.projects=D.projects.filter(x=>!(x.id==r.id&&(x.ut||0)<=t));D.yarns=D.yarns.filter(x=>!(x.id==r.id&&(x.ut||0)<=t));D.del[r.id]=Math.max(D.del[r.id]||0,t);continue}
+  if((D.del[r.id]||0)>=t)continue;
+  if(r.kind=='m'){if((D.tut||0)<t)need.push(r.id);continue}
+  const l=[...D.projects,...D.yarns].find(x=>x.id==r.id);
+  if(!l||(l.ut||0)<t)need.push(r.id)}
+ for(let i=0;i<need.length;i+=3){const ids=need.slice(i,i+3),got=await sb('GET','/rest/v1/knit_items?select=id,kind,data,ut&id=in.('+ids.map(x=>'"'+x+'"').join(',')+')');
+  for(const g of got){if(g.kind=='m'){D.types=g.data.types;D.tut=+g.ut}else{const o=g.data;o.ut=+g.ut;const a=g.kind=='p'?'projects':'yarns',k=D[a].findIndex(x=>x.id==g.id);if(k>=0)D[a][k]=o;else D[a].unshift(o)}pulled++}}
+ const up=[];
+ for(const [k,x] of [...D.projects.map(x=>['p',x]),...D.yarns.map(x=>['y',x])]){if(!x.ut)x.ut=Date.now();const c=cm.get(x.id);if(c&&(+c.ut>=x.ut))continue;up.push({user_id:uid,id:x.id,kind:k,data:x,ut:x.ut})}
+ if(D.types){D.tut=D.tut||Date.now();const c=cm.get('meta');if(!c||+c.ut<D.tut)up.push({user_id:uid,id:'meta',kind:'m',data:{types:D.types},ut:D.tut})}
+ for(const id in D.del){const c=cm.get(id);if(!c||c.kind!='del'||+c.ut<D.del[id])up.push({user_id:uid,id,kind:'del',data:{},ut:D.del[id]})}
+ for(let i=0;i<up.length;i+=3){await sb('POST','/rest/v1/knit_items?on_conflict=user_id,id',up.slice(i,i+3),{Prefer:'resolution=merge-duplicates,return=minimal'});pushed+=Math.min(3,up.length-i)}
+ await putLocal();render();ls('sbl',new Date().toLocaleString('ko-KR'));setCs('동기화 완료 · 받음 '+pulled+' · 올림 '+pushed);if(!quiet)alert('동기화 완료')
+}catch(e){setCs('실패: '+e.message);if(!quiet)alert('동기화 실패: '+e.message)}finally{SYN=false}}
+function saveCfg(){ls('sbu',$('#c_u').value.trim());ls('sbk',$('#c_k').value.trim());cloudUI()}
+async function doAuth(k){try{const r=await auth(k,$('#c_e').value.trim(),$('#c_p').value);if(r=='confirm'){alert('가입했어요. 메일의 확인 링크를 누른 뒤 로그인하세요');return}cloudUI();sync()}catch(err){alert(err.message)}}
+function cloudUI(){const el=$('#cloud');if(!el)return;const c=cfg(),inn=ls('sbt'),st='<div id="cs" style="font-size:13px;color:var(--mu);margin:6px 0">'+(ls('sbl')?'마지막 동기화 '+esc(ls('sbl')):'')+'</div>';
+ if(!c.u||!c.k){el.innerHTML='<p style="font-size:13px;color:var(--mu)">Supabase 프로젝트 주소와 anon key를 입력하세요.</p><input id="c_u" placeholder="https://xxxx.supabase.co"><input id="c_k" placeholder="anon public key" style="margin-top:6px"><button style="margin-top:8px" onclick="saveCfg()">저장</button>';return}
+ if(!inn){el.innerHTML='<input id="c_e" type="email" placeholder="이메일"><input id="c_p" type="password" placeholder="비밀번호 (6자 이상)" style="margin-top:6px"><div class="r" style="margin-top:8px"><button onclick="doAuth(\'login\')">로그인</button><button class="g" onclick="doAuth(\'signup\')">가입</button></div>'+st;return}
+ el.innerHTML='<div style="font-size:14px">로그인: '+esc(ls('sbe'))+'</div>'+st+'<div class="r"><button onclick="sync()">지금 동기화</button><button class="g" onclick="logout();cloudUI()">로그아웃</button></div>'}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
 $('#fab').onclick=()=>tab=='p'?pf():yf();$('#q').oninput=render;$('#sf').onchange=()=>{sf=$('#sf').value;render()};
-load().then(render);
+load().then(()=>{render();if(ls('sbt'))sync(true)});
 </script></body></html>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>뜨개질 로그</title>
+<title>무당벌레의 뜨개일기</title>
 <style>
 :root{--bg:#faf6f2;--card:#fff;--tx:#2b2326;--mu:#8a7b80;--ac:#b4506b;--ln:#eadfd8;--ok:#4f8a5b;--wa:#c98a2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1719;--card:#2a2225;--tx:#f1e8ea;--mu:#a69498;--ac:#e07a96;--ln:#3a2f33;color-scheme:dark}}
@@ -31,17 +31,18 @@ dialog{width:calc(100% - 20px);max-width:520px;max-height:90vh;border:0;border-r
 .g1 span{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;font-size:13px;color:#fff;background:linear-gradient(transparent,#000a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gal{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px 0}.gal img{width:88%;flex:none;border-radius:12px;scroll-snap-align:center;max-height:60vh;object-fit:cover}
 .kv{display:grid;grid-template-columns:70px 1fr;gap:8px 10px;margin:12px 0;font-size:14px}.kv>b{color:var(--mu);font-weight:500}
+.bg{margin:8px 0}.bg summary{cursor:pointer;padding:11px 12px;background:var(--card);border:1px solid var(--ln);border-radius:12px;list-style:none;display:flex;justify-content:space-between;align-items:center}.bg summary::-webkit-details-marker{display:none}.bg summary::before{content:'▸';color:var(--mu);margin-right:8px}.bg[open] summary::before{content:'▾'}.bg summary b{flex:1}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script></head><body>
-<h1>🧶 뜨개질 로그</h1>
+<h1>🧶 무당벌레의 뜨개일기</h1>
 <div class="tabs"><button data-t="p">작품</button><button data-t="y">실 창고</button><button data-t="s">통계·백업</button></div>
 <input id="q" placeholder="검색 (작품, 실 이름, 색상, 구입처, 바늘, 메모…)" style="margin-bottom:6px"><select id="sf" style="margin-bottom:6px"><option>전체</option><option>진행중</option><option>완성</option><option>보류</option></select>
 <div id="list"></div>
 <button class="fab" id="fab">+</button>
 <dialog id="d"></dialog>
-<datalist id="stores"></datalist>
+<datalist id="stores"></datalist><datalist id="brands"></datalist>
 <script>
 const $=s=>document.querySelector(s);
-let D={yarns:[],projects:[]},tab='p',tmp,sf='전체';
+let D={yarns:[],projects:[]},tab='p',tmp,sf='전체',BO=new Set();
 function toast(m){let t=document.getElementById('tt');if(!t){t=document.createElement('div');t.id='tt';t.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:12px;z-index:99999;max-width:80%;text-align:center'}(document.querySelector('dialog[open]')||document.body).appendChild(t);t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2500)}
 window.alert=toast;
 const two=b=>{if(b.dataset.s)return true;b.dataset.s=1;const t=b.textContent;b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{delete b.dataset.s;b.textContent=t},3000);return false};
@@ -67,6 +68,7 @@ function render(){render0();if(tab=='s')cloudUI()}
 function render0(){
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
  $('#fab').style.display=tab=='s'?'none':'';$('#q').style.display=tab=='s'?'none':'';$('#sf').style.display=tab=='p'?'':'none';
+ $('#brands').innerHTML=[...new Set(D.yarns.map(y=>(y.brand||'').trim()).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
  $('#stores').innerHTML=[...new Set(D.yarns.map(y=>y.store).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
  const q=$('#q').value.trim().toLowerCase(),L=$('#list');
  if(tab=='p'){
@@ -74,7 +76,10 @@ function render0(){
   L.innerHTML=a.length?`<div class="grid">${a.map(p=>`<div class="g1" onclick="show('${p.id}')">${p.photos&&p.photos[0]?`<img src="${p.photos[0]}">`:'🧶'}<span>${esc(p.name)}${+p.rating?' ★'+p.rating:''}</span></div>`).join('')}</div>`:'<p style="color:var(--mu)">아직 작품이 없어요. + 버튼으로 추가하세요.</p>';
  }else if(tab=='y'){
   const a=D.yarns.filter(y=>!q||JSON.stringify([y.brand,y.name,y.color,y.store,y.fiber,y.weight,y.notes,y.date,y.link,usedIn(y.id)]).toLowerCase().includes(q));
-  L.innerHTML=a.map(y=>{const t=total(y),r=t-used(y.id),pc=t?Math.max(0,r/t*100):0;return`<div class="card" onclick="yf('${y.id}')"><div class="ph0">🧵</div><div style="flex:1"><b>${esc(yname(y))}</b><div class="m">${esc([y.weight,y.fiber,y.store].filter(Boolean).join(' · '))} ${/^https?:/.test(y.link||'')?`<a href="${esc(y.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">구매 링크 ↗</a>`:''}</div><div class="m">사용 작품: ${esc(usedIn(y.id).join(', ')||'없음')}</div><div class="m">구매 ${balls(y)}볼${t?' · 총 '+t+'g':''}</div></div></div>`}).join('')||'<p style="color:var(--mu)">등록된 실이 없어요.</p>';
+  const card=y=>{const t=total(y),r=t-used(y.id),pc=t?Math.max(0,r/t*100):0;return`<div class="card" onclick="yf('${y.id}')">${y.photo?`<img class="t" src="${y.photo}">`:'<div class="ph0">🧵</div>'}<div style="flex:1"><b>${esc(yname(y))}</b><div class="m">${esc([y.weight,y.fiber,y.store].filter(Boolean).join(' · '))} ${/^https?:/.test(y.link||'')?`<a href="${esc(y.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">구매 링크 ↗</a>`:''}</div><div class="m">사용 작품: ${esc(usedIn(y.id).join(', ')||'없음')}</div><div class="m">구매 ${balls(y)}볼${t?' · 총 '+t+'g':''}</div></div></div>`};
+  const gb={};a.forEach(y=>{const k=(y.brand||'').trim()||'브랜드 미입력';(gb[k]=gb[k]||[]).push(y)});
+  const ks=Object.keys(gb).sort((x,z)=>x=='브랜드 미입력'?1:z=='브랜드 미입력'?-1:x.localeCompare(z,'ko'));
+  L.innerHTML=ks.map(k=>`<details class="bg" ${q||BO.has(k)?'open':''} data-k="${esc(k)}" ontoggle="this.open?BO.add(this.dataset.k):BO.delete(this.dataset.k)"><summary><b>${esc(k)}</b><span style="color:var(--mu);font-size:12px">${gb[k].length}종 · ${gb[k].reduce((s,y)=>s+balls(y),0)}볼</span></summary>${gb[k].map(card).join('')}</details>`).join('')||'<p style="color:var(--mu)">등록된 실이 없어요.</p>';
  }else{
   const P=D.projects,done=P.filter(p=>p.status=='완성').length,buy=D.yarns.reduce((s,y)=>s+balls(y)*(+y.price||0),0),hrs=P.reduce((s,p)=>s+(+p.hours||0),0),rt=P.filter(p=>+p.rating),avg=rt.length?(rt.reduce((s,p)=>s+ +p.rating,0)/rt.length).toFixed(1):'-';
   const cnt=f=>{const m={};P.forEach(p=>{const k=f(p);m[k]=(m[k]||0)+1});return m};
@@ -147,12 +152,14 @@ function saveP(){const g=i=>$('#f_'+i).value.trim();if(!g('name'))return alert('
  const n=tmp.isNew;delete tmp.isNew;tmp.ut=Date.now();if(n)D.projects.unshift(tmp);else D.projects=D.projects.map(p=>p.id==tmp.id?tmp:p);save();closeD();render()}
 /* yarn */
 function yf(id){const y=id?D.yarns.find(x=>x.id==id):{id:uid()};tmp=JSON.parse(JSON.stringify(y));tmp.isNew=!id;
- const F=(k,l,t='text',ph='')=>`<label>${l}<input id="y_${k}" type="${t}" value="${esc(tmp[k])}" placeholder="${ph}" ${k=='store'?'list="stores"':''}></label>`;
+ const F=(k,l,t='text',ph='')=>`<label>${l}<input id="y_${k}" type="${t}" value="${esc(tmp[k])}" placeholder="${ph}" ${k=='store'?'list="stores"':k=='brand'?'list="brands"':''}></label>`;
  dlg(`<h3>${id?'실 수정':'실 등록'}</h3><div class="r">${F('brand','브랜드')}${F('name','실 이름')}</div>${F('weight','굵기','text','DK, worsted…')}
  ${F('fiber','소재','text','울 100%')}<div class="r">${F('gpb','볼당 g','number')}${F('mpb','볼당 m','number')}</div>${F('price','볼당 가격(원)','number')}
  <div class="r">${F('store','구입처 (매장/쇼핑몰)')}${F('date','구입일','date')}</div>${F('link','구매 링크','url','https://')}
- <label>메모<textarea id="y_notes" rows="2">${esc(tmp.notes)}</textarea></label>
- <div class="r"><button class="g" onclick="closeD()">취소</button><button onclick="saveY()">저장</button>${id?`<button class="x" onclick="delY('${id}',this)">삭제</button>`:''}</div>`)}
+ <p style="margin:10px 0 4px"><b>실 사진</b></p><div class="ph" id="yph"></div><input type="file" accept="image/*" onchange="addYph(this)"><label>메모<textarea id="y_notes" rows="2">${esc(tmp.notes)}</textarea></label>
+ <div class="r"><button class="g" onclick="closeD()">취소</button><button onclick="saveY()">저장</button>${id?`<button class="x" onclick="delY('${id}',this)">삭제</button>`:''}</div>`);rYph()}
+function rYph(){$('#yph').innerHTML=tmp.photo?`<div><img src="${tmp.photo}"><span onclick="delete tmp.photo;rYph()">✕</span></div>`:''}
+async function addYph(el){const f=el.files[0];el.value='';if(!f)return;const s=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});const im=await loadSrc(s),k=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);tmp.photo=c.toDataURL('image/jpeg',.8);rYph()}
 function saveY(){['brand','name','weight','fiber','gpb','mpb','price','store','date','link','notes'].forEach(k=>tmp[k]=$('#y_'+k).value.trim());
  if(!tmp.brand&&!tmp.name)return alert('브랜드나 실 이름을 입력하세요');
  const n=tmp.isNew;delete tmp.isNew;tmp.ut=Date.now();if(n)D.yarns.unshift(tmp);else D.yarns=D.yarns.map(y=>y.id==tmp.id?tmp:y);save();closeD();render()}

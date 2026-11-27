@@ -75,8 +75,8 @@ function render0(){
   const a=D.projects.filter(p=>(sf=='전체'||p.status==sf)&&(!q||JSON.stringify([p.name,p.type,p.notes,p.needle,p.ntype,p.gauge,p.pat,p.videos,p.start,p.end,(p.use||[]).map(u=>{const y=Y(u.y);return y?[y.brand,y.name,y.color,y.store,u.color]:[u.color]})]).toLowerCase().includes(q)));
   L.innerHTML=a.length?`<div class="grid">${a.map(p=>`<div class="g1" onclick="show('${p.id}')">${p.photos&&p.photos[0]?`<img src="${p.photos[0]}">`:'🧶'}<span>${esc(p.name)}${+p.rating?' ★'+p.rating:''}</span></div>`).join('')}</div>`:'<p style="color:var(--mu)">아직 작품이 없어요. + 버튼으로 추가하세요.</p>';
  }else if(tab=='y'){
-  const a=D.yarns.filter(y=>!q||JSON.stringify([y.brand,y.name,y.color,y.store,y.fiber,y.weight,y.nk,y.nc,y.notes,y.date,y.link,usedIn(y.id)]).toLowerCase().includes(q));
-  const card=y=>{const t=total(y),r=t-used(y.id),pc=t?Math.max(0,r/t*100):0;return`<div class="card" onclick="yf('${y.id}')">${y.photo?`<img class="t" src="${y.photo}">`:'<div class="ph0">🧵</div>'}<div style="flex:1"><b>${esc(yname(y))}</b><div class="m">${esc([y.nk&&'대바늘 '+y.nk,y.nc&&'코바늘 '+y.nc,y.weight,y.fiber,y.store].filter(Boolean).join(' · '))} ${/^https?:/.test(y.link||'')?`<a href="${esc(y.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">구매 링크 ↗</a>`:''}</div><div class="m">사용 작품: ${esc(usedIn(y.id).join(', ')||'없음')}</div><div class="m">구매 ${balls(y)}볼${t?' · 총 '+t+'g':''}</div></div></div>`};
+  const a=D.yarns.filter(y=>!q||JSON.stringify([y.brand,y.name,y.color,y.store,y.fiber,y.weight,y.nk,y.nc,y.gauge,y.notes,y.date,y.link,usedIn(y.id)]).toLowerCase().includes(q));
+  const card=y=>{const t=total(y),r=t-used(y.id),pc=t?Math.max(0,r/t*100):0;return`<div class="card" onclick="yf('${y.id}')">${y.photo?`<img class="t" src="${y.photo}">`:'<div class="ph0">🧵</div>'}<div style="flex:1"><b>${esc(yname(y))}</b><div class="m">${esc([y.nk&&'대바늘 '+y.nk,y.nc&&'코바늘 '+y.nc,y.gauge&&'게이지 '+y.gauge,y.weight,y.fiber,y.store].filter(Boolean).join(' · '))} ${/^https?:/.test(y.link||'')?`<a href="${esc(y.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">구매 링크 ↗</a>`:''}</div><div class="m">사용 작품: ${esc(usedIn(y.id).join(', ')||'없음')}</div><div class="m">구매 ${balls(y)}볼${t?' · 총 '+t+'g':''}</div></div></div>`};
   const gb={};a.forEach(y=>{const k=(y.brand||'').trim()||'브랜드 미입력';(gb[k]=gb[k]||[]).push(y)});
   const ks=Object.keys(gb).sort((x,z)=>x=='브랜드 미입력'?1:z=='브랜드 미입력'?-1:x.localeCompare(z,'ko'));
   L.innerHTML=ks.map(k=>`<details class="bg" ${q||BO.has(k)?'open':''} data-k="${esc(k)}" ontoggle="this.open?BO.add(this.dataset.k):BO.delete(this.dataset.k)"><summary><b>${esc(k)}</b><span style="color:var(--mu);font-size:12px">${gb[k].length}종 · ${gb[k].reduce((s,y)=>s+balls(y),0)}볼</span></summary>${gb[k].map(card).join('')}</details>`).join('')||'<p style="color:var(--mu)">등록된 실이 없어요.</p>';
@@ -117,7 +117,7 @@ function show(id){const p=D.projects.find(x=>x.id==id),R=(k,v)=>v?`<b>${k}</b><d
  const dur=(a,b)=>{if(!a||!b)return'';const d1=new Date(a),d2=new Date(b);if(isNaN(d1)||isNaN(d2)||d2<d1)return'';let m=(d2.getFullYear()-d1.getFullYear())*12+d2.getMonth()-d1.getMonth();if(d2.getDate()<d1.getDate())m--;return m<1?Math.round((d2-d1)/864e5)+'일':m+'개월'};
  const dd=dur(p.start,p.end),period=(p.start?esc(p.start)+(p.end?' ~ '+esc(p.end):' ~ 진행중'):(p.end?esc(p.end):''))+(dd?' <span class="b">소요 '+dd+'</span>':'');
  const needle=[p.ntype,p.needle].filter(Boolean).map(esc).join(' ');
- const yarns=(p.use||[]).map(u=>{const y=Y(u.y);return`<div style="margin-bottom:8px">${y?esc(yname(y)):'(삭제된 실)'}${u.color?' <span class="b">'+esc(u.color)+'</span>':''}<div style="color:var(--mu);font-size:12px">${[u.balls&&u.balls+'볼',u.g&&u.g+'g',y&&y.fiber,y&&y.nk&&'대바늘 '+y.nk,y&&y.nc&&'코바늘 '+y.nc,y&&y.weight,y&&y.store].filter(Boolean).map(esc).join(' · ')}${y&&/^https?:/.test(y.link||'')?` · <a href="${esc(y.link)}" target="_blank" rel="noopener">구매 ↗</a>`:''}</div></div>`}).join('');
+ const yarns=(p.use||[]).map(u=>{const y=Y(u.y);return`<div style="margin-bottom:8px">${y?esc(yname(y)):'(삭제된 실)'}${u.color?' <span class="b">'+esc(u.color)+'</span>':''}<div style="color:var(--mu);font-size:12px">${[u.balls&&u.balls+'볼',u.g&&u.g+'g',y&&y.fiber,y&&y.nk&&'대바늘 '+y.nk,y&&y.nc&&'코바늘 '+y.nc,y&&y.gauge&&'게이지 '+y.gauge,y&&y.weight,y&&y.store].filter(Boolean).map(esc).join(' · ')}${y&&/^https?:/.test(y.link||'')?` · <a href="${esc(y.link)}" target="_blank" rel="noopener">구매 ↗</a>`:''}</div></div>`}).join('');
  const np=p.pdfPages?p.pdfPages.length:0;
  dlg(`<h3>${esc(p.name)} <span class="b">${p.status}</span></h3>
  ${p.photos&&p.photos.length?`<div class="gal">${p.photos.map(s=>`<img src="${s}">`).join('')}</div>`:''}
@@ -153,7 +153,7 @@ function saveP(){const g=i=>$('#f_'+i).value.trim();if(!g('name'))return alert('
 /* yarn */
 function yf(id){const y=id?D.yarns.find(x=>x.id==id):{id:uid()};tmp=JSON.parse(JSON.stringify(y));tmp.isNew=!id;
  const F=(k,l,t='text',ph='')=>`<label>${l}<input id="y_${k}" type="${t}" value="${esc(tmp[k])}" placeholder="${ph}" ${k=='store'?'list="stores"':k=='brand'?'list="brands"':''}></label>`;
- dlg(`<h3>${id?'실 수정':'실 등록'}</h3><button class="g" style="width:100%" onclick="$('#ocr').click()">📷 라벨 사진으로 자동 입력</button><input type="file" id="ocr" accept="image/*" style="display:none" onchange="ocrLabel(this)"><div id="ocs" style="font-size:13px;color:var(--mu);margin:6px 0"></div><div class="r">${F('brand','브랜드')}${F('name','실 이름')}</div><div class="r">${F('nk','권장 대바늘','text','6mm')}${F('nc','권장 코바늘','text','7-8호')}</div>
+ dlg(`<h3>${id?'실 수정':'실 등록'}</h3><button class="g" style="width:100%" onclick="$('#ocr').click()">📷 라벨 사진으로 자동 입력</button><input type="file" id="ocr" accept="image/*" style="display:none" onchange="ocrLabel(this)"><div id="ocs" style="font-size:13px;color:var(--mu);margin:6px 0"></div><div class="r">${F('brand','브랜드')}${F('name','실 이름')}</div><div class="r">${F('nk','권장 대바늘','text','6mm')}${F('nc','권장 코바늘','text','7-8호')}</div>${F('gauge','게이지','text','20코×28단 (10cm)')}
  ${F('fiber','소재','text','울 100%')}<div class="r">${F('gpb','볼당 g','number')}${F('mpb','볼당 m','number')}</div>${F('price','볼당 가격(원)','number')}
  ${F('store','구입처 (매장/쇼핑몰)')}${F('link','구매 링크','url','https://')}
  <p style="margin:10px 0 4px"><b>실 사진</b></p><div class="ph" id="yph"></div><input type="file" accept="image/*" onchange="addYph(this)"><label>메모<textarea id="y_notes" rows="2">${esc(tmp.notes)}</textarea></label>
@@ -168,6 +168,7 @@ function parseLabel(t){const n=String(t).replace(/，/g,',').replace(/％/g,'%')
  if(m=n.match(/(\d+(?:\.\d+)?(?:\s*[-~]\s*\d+(?:\.\d+)?)?)\s*mm/))o.nk=m[1].replace(/\s+/g,'')+'mm';
  if(m=n.match(/(\d+(?:\s*[-~]\s*\d+)?)\s*호/))o.nc=m[1].replace(/\s+/g,'')+'호';
  if(m=n.match(/[가-힣A-Za-z]{1,10}\s*\d{1,3}\s*%(?:\s*[,\/]?\s*[가-힣A-Za-z]{1,10}\s*\d{1,3}\s*%)*/))o.fiber=m[0].replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').trim();
+ if(m=n.match(/(\d{1,3})\s*코\s*[xX×*]?\s*(\d{1,3})\s*단/))o.gauge=m[1]+'코×'+m[2]+'단';
  return o}
 async function ocrLabel(el){const f=el.files[0];el.value='';if(!f)return;const st=$('#ocs');
  try{st.textContent='사진 준비 중…';
@@ -175,11 +176,11 @@ async function ocrLabel(el){const f=el.files[0];el.value='';if(!f)return;const s
   st.textContent='글자 인식 도구를 불러오는 중… (처음엔 시간이 걸려요)';const T=await loadTs();
   const w=await T.createWorker('kor+eng',1,{logger:m=>{if(m.status=='recognizing text')st.textContent='글자 읽는 중… '+Math.round(m.progress*100)+'%'}});
   const r=await w.recognize(c.toDataURL('image/jpeg',.9));await w.terminate();
-  const o=parseLabel(r.data.text),map={gpb:'중량 g',mpb:'길이 m',fiber:'소재',nk:'대바늘',nc:'코바늘'},got=[];
+  const o=parseLabel(r.data.text),map={gpb:'중량 g',mpb:'길이 m',fiber:'소재',nk:'대바늘',nc:'코바늘',gauge:'게이지'},got=[];
   for(const key in map){if(o[key]){const e=$('#y_'+key);if(e){e.value=o[key];e.style.outline='2px solid var(--ac)';got.push(map[key]+' '+o[key])}}}
   st.innerHTML=(got.length?'읽은 값: '+esc(got.join(' · '))+'<br>테두리가 표시된 칸이 자동으로 채워진 값이에요. 틀린 건 고쳐 주세요.':'읽은 글자에서 값을 찾지 못했어요. 직접 입력해 주세요.')+'<details><summary>읽은 글자 보기</summary><pre style="white-space:pre-wrap;font-size:12px">'+esc(r.data.text)+'</pre></details>'
  }catch(e){st.textContent='실패: '+e.message}}
-function saveY(){['brand','name','nk','nc','fiber','gpb','mpb','price','store','link','notes'].forEach(k=>tmp[k]=$('#y_'+k).value.trim());
+function saveY(){['brand','name','nk','nc','gauge','fiber','gpb','mpb','price','store','link','notes'].forEach(k=>tmp[k]=$('#y_'+k).value.trim());
  if(!tmp.brand&&!tmp.name)return alert('브랜드나 실 이름을 입력하세요');
  const n=tmp.isNew;delete tmp.isNew;tmp.ut=Date.now();if(n)D.yarns.unshift(tmp);else D.yarns=D.yarns.map(y=>y.id==tmp.id?tmp:y);save();closeD();render()}
 function delY(id,b){if(!two(b))return;(D.del=D.del||{})[id]=Date.now();D.yarns=D.yarns.filter(y=>y.id!=id);save();closeD();render()}

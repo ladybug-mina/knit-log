@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>무당벌레의 뜨개일기</title>
+<title>나의 뜨개일기</title>
 <style>
 :root{--bg:#faf6f2;--card:#fff;--tx:#2b2326;--mu:#8a7b80;--ac:#b4506b;--ln:#eadfd8;--ok:#4f8a5b;--wa:#c98a2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1719;--card:#2a2225;--tx:#f1e8ea;--mu:#a69498;--ac:#e07a96;--ln:#3a2f33;color-scheme:dark}}
@@ -33,7 +33,7 @@ dialog{width:calc(100% - 20px);max-width:520px;max-height:90vh;border:0;border-r
 .kv{display:grid;grid-template-columns:70px 1fr;gap:8px 10px;margin:12px 0;font-size:14px}.kv>b{color:var(--mu);font-weight:500}
 .bg{margin:8px 0}.bg summary{cursor:pointer;padding:11px 12px;background:var(--card);border:1px solid var(--ln);border-radius:12px;list-style:none;display:flex;justify-content:space-between;align-items:center}.bg summary::-webkit-details-marker{display:none}.bg summary::before{content:'▸';color:var(--mu);margin-right:8px}.bg[open] summary::before{content:'▾'}.bg summary b{flex:1}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script></head><body>
-<h1>🧶 무당벌레의 뜨개일기</h1>
+<h1 id="ttl">🧶 나의 뜨개일기</h1>
 <div class="tabs"><button data-t="p">작품</button><button data-t="y">실 창고</button><button data-t="s">통계·백업</button></div>
 <input id="q" placeholder="검색 (작품, 실 이름, 색상, 구입처, 바늘, 메모…)" style="margin-bottom:6px"><select id="sf" style="margin-bottom:6px"><option>전체</option><option>진행중</option><option>완성</option><option>보류</option></select>
 <div id="list"></div>
@@ -65,7 +65,7 @@ const yname=y=>[y.brand,y.name,y.color].filter(Boolean).join(' ')||'(이름 없�
 function dlg(h){const d=$('#d');d.innerHTML=h;if(!d.open)d.showModal()}
 const closeD=()=>$('#d').close();
 function render(){render0();if(tab=='s')cloudUI()}
-function render0(){
+function render0(){applyName();
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
  $('#fab').style.display=tab=='s'?'none':'';$('#q').style.display=tab=='s'?'none':'';$('#sf').style.display=tab=='p'?'':'none';
  $('#brands').innerHTML=[...new Set(D.yarns.map(y=>(y.brand||'').trim()).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
@@ -100,6 +100,7 @@ function render0(){
   <h3 style="margin-top:18px">연도별 작품 수</h3><div style="font-size:12px;color:var(--mu)">완성일 기준 (없으면 시작일)</div>${bars(yr,false)}
   <h3 style="margin-top:18px">작품 종류 비율</h3>${bars(cnt(p=>p.type||'미분류'),true)}
   <h3 style="margin-top:18px">대바늘 · 코바늘 비율</h3>${bars(cnt(p=>p.ntype||'미지정'),true)}${ana}
+  <h3 style="margin-top:22px">✏️ 앱 이름</h3><div class="r"><input id="an" value="${esc(D.appName||'')}" placeholder="나의 뜨개일기" maxlength="30"><button style="flex:none" onclick="setName()">저장</button></div>
   <h3 style="margin-top:22px">☁️ 클라우드 동기화</h3><div id="cloud"></div>
   <h3 style="margin-top:22px">백업 / 복원</h3><p style="color:var(--mu);font-size:13px">데이터는 이 브라우저에만 저장돼요. 사진까지 보관하려면 "백업 파일 저장"을 쓰세요. 텍스트 복사는 사진이 빠지는 대신 메모 앱에 들어갈 만큼 짧아요.</p>
   <div class="r"><button onclick="bkFile()">백업 파일 저장</button><button class="g" onclick="$('#rf').click()">파일에서 복원</button></div><input type="file" id="rf" accept=".json,application/json" style="display:none" onchange="rsFile(this)"><div class="r" style="margin-top:8px"><button class="g" onclick="bk(1)">텍스트 복사 (사진 제외)</button><button class="g" onclick="rs()">텍스트로 복원</button></div><textarea id="bx" rows="4" style="margin-top:8px;display:none"></textarea>`;
@@ -208,14 +209,16 @@ async function sync(quiet,force){if(SYN)return;SYN=true;setCs('동기화 중…'
   const l=[...D.projects,...D.yarns].find(x=>x.id==r.id);
   if(!l||(l.ut||0)<t)need.push(r.id)}
  for(let i=0;i<need.length;i+=3){const ids=need.slice(i,i+3),got=await sb('GET','/rest/v1/knit_items?select=id,kind,data,ut&id=in.('+ids.map(x=>'"'+x+'"').join(',')+')');
-  for(const g of got){if(g.kind=='m'){D.types=g.data.types;D.tut=+g.ut}else{const o=g.data;o.ut=+g.ut;const a=g.kind=='p'?'projects':'yarns',k=D[a].findIndex(x=>x.id==g.id);if(k>=0)D[a][k]=o;else D[a].unshift(o)}pulled++}}
+  for(const g of got){if(g.kind=='m'){D.types=g.data.types;D.appName=g.data.appName;D.tut=+g.ut}else{const o=g.data;o.ut=+g.ut;const a=g.kind=='p'?'projects':'yarns',k=D[a].findIndex(x=>x.id==g.id);if(k>=0)D[a][k]=o;else D[a].unshift(o)}pulled++}}
  const up=[];
  for(const [k,x] of [...D.projects.map(x=>['p',x]),...D.yarns.map(x=>['y',x])]){if(!x.ut)x.ut=Date.now();const c=cm.get(x.id);if(c&&+c.ut>=x.ut&&!(force&&c.kind!='del'&&(x.photos||x.pdfPages||x.photo)))continue;up.push({user_id:uid,id:x.id,kind:k,data:await slim(x),ut:x.ut})}
- if(D.types){D.tut=D.tut||Date.now();const c=cm.get('meta');if(!c||+c.ut<D.tut)up.push({user_id:uid,id:'meta',kind:'m',data:{types:D.types},ut:D.tut})}
+ if(D.types||D.appName){D.tut=D.tut||Date.now();const c=cm.get('meta');if(!c||+c.ut<D.tut)up.push({user_id:uid,id:'meta',kind:'m',data:{types:D.types,appName:D.appName},ut:D.tut})}
  for(const id in D.del){const c=cm.get(id);if(!c||c.kind!='del'||+c.ut<D.del[id])up.push({user_id:uid,id,kind:'del',data:{},ut:D.del[id]})}
  for(let i=0;i<up.length;i+=3){await sb('POST','/rest/v1/knit_items?on_conflict=user_id,id',up.slice(i,i+3),{Prefer:'resolution=merge-duplicates,return=minimal'});pushed+=Math.min(3,up.length-i);bytes+=JSON.stringify(up.slice(i,i+3)).length}
  await putLocal();render();ls('sbl',new Date().toLocaleString('ko-KR'));setCs('동기화 완료 · 받음 '+pulled+' · 올림 '+pushed+(bytes?' ('+(bytes/1048576).toFixed(1)+'MB)':''));if(!quiet)alert('동기화 완료')
 }catch(e){setCs('실패: '+e.message);if(!quiet)alert('동기화 실패: '+e.message)}finally{SYN=false}}
+function applyName(){const nm=D.appName||'나의 뜨개일기';const h=$('#ttl');if(h)h.textContent='🧶 '+nm;document.title=nm}
+function setName(){D.appName=$('#an').value.trim();D.tut=Date.now();save();applyName();alert('저장했어요')}
 function saveCfg(){ls('sbu',$('#c_u').value.trim());ls('sbk',$('#c_k').value.trim());cloudUI()}
 async function doAuth(k){try{const r=await auth(k,$('#c_e').value.trim(),$('#c_p').value);if(r=='confirm'){alert('가입했어요. 메일의 확인 링크를 누른 뒤 로그인하세요');return}cloudUI();sync()}catch(err){alert(err.message)}}
 function cloudUI(){const el=$('#cloud');if(!el)return;const c=cfg(),inn=ls('sbt'),st='<div id="cs" style="font-size:13px;color:var(--mu);margin:6px 0">'+(ls('sbl')?'마지막 동기화 '+esc(ls('sbl')):'')+'</div>';

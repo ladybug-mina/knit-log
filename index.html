@@ -225,8 +225,20 @@ async function doAuth(k){try{const r=await auth(k,$('#c_e').value.trim(),$('#c_p
 function cloudUI(){const el=$('#cloud');if(!el)return;const c=cfg(),inn=ls('sbt'),st='<div id="cs" style="font-size:13px;color:var(--mu);margin:6px 0">'+(ls('sbl')?'마지막 동기화 '+esc(ls('sbl')):'')+'</div>';
  if(!c.u||!c.k){el.innerHTML='<p style="font-size:13px;color:var(--mu)">Supabase 프로젝트 주소와 anon key를 입력하세요.</p><input id="c_u" placeholder="https://xxxx.supabase.co"><input id="c_k" placeholder="anon public key" style="margin-top:6px"><button style="margin-top:8px" onclick="saveCfg()">저장</button>';return}
  if(!inn){el.innerHTML='<input id="c_e" type="email" placeholder="이메일"><input id="c_p" type="password" placeholder="비밀번호 (6자 이상)" style="margin-top:6px"><div class="r" style="margin-top:8px"><button onclick="doAuth(\'login\')">로그인</button><button class="g" onclick="doAuth(\'signup\')">가입</button></div>'+st;return}
- el.innerHTML='<div style="font-size:14px">로그인: '+esc(ls('sbe'))+'</div>'+st+'<div class="r"><button onclick="sync()">지금 동기화</button><button class="g" onclick="logout();cloudUI()">로그아웃</button></div><button class="g" style="width:100%;margin-top:8px" onclick="sync(false,true)">클라우드 사진 용량 줄이기</button>'}
+ el.innerHTML='<div style="font-size:14px">로그인: '+esc(ls('sbe'))+'</div>'+st+'<div class="r"><button onclick="sync()">지금 동기화</button><button class="g" onclick="logout();cloudUI()">로그아웃</button></div><button class="g" style="width:100%;margin-top:8px" onclick="sync(false,true)">클라우드 사진 용량 줄이기</button><button style="width:100%;margin-top:8px" onclick="shareLink()">👀 구경 링크 복사</button>'}
+/* 구경 모드: 주소 끝이 ?view */
+async function viewer(){
+ ['.tabs','#q','#sf','#fab'].forEach(x=>$(x).style.display='none');
+ const L=$('#list');L.textContent='불러오는 중…';
+ try{const c=cfg(),r=await fetch(c.u+'/rest/v1/rpc/public_gallery',{method:'POST',headers:{apikey:c.k,'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok)throw 0;const g=await r.json(),W=g.works;
+  const nm=g.appName||'나의 뜨개일기';$('#ttl').textContent='🧶 '+nm;document.title=nm;
+  L.innerHTML=W.length?'<div class="grid">'+W.map((p,i)=>`<div class="g1" data-i="${i}">${p.photos&&p.photos[0]?`<img src="${esc(p.photos[0])}">`:'🧶'}<span>${esc(p.name)}</span></div>`).join('')+'</div>':'<p>아직 완성작이 없어요.</p>';
+  L.querySelectorAll('.g1').forEach(el=>el.onclick=()=>{const p=W[el.dataset.i],R=(k,v)=>v?`<b>${k}</b><div>${v}</div>`:'';
+   dlg(`<h3>${esc(p.name)}</h3><div class="gal">${(p.photos||[]).map(x=>`<img src="${esc(x)}">`).join('')}</div><div class="kv">${R('종류',esc(p.type))}${R('기간',[p.start,p.end].filter(Boolean).map(esc).join(' ~ '))}${R('바늘',[p.ntype,p.needle].filter(Boolean).map(esc).join(' '))}${R('사용한 실',p.yarns.map(y=>'<div>'+[y.brand,y.name,y.color,y.fiber].filter(Boolean).map(esc).join(' · ')+'</div>').join(''))}</div><button class="g" style="width:100%;margin-top:14px" onclick="closeD()">닫기</button>`)})
+ }catch(e){L.textContent='불러오지 못했어요. 잠시 후 다시 열어 주세요.'}}
+async function shareLink(){const u=location.origin+location.pathname+'?view';try{await navigator.clipboard.writeText(u);alert('구경 링크를 복사했어요')}catch(e){prompt('이 주소를 복사하세요',u)}}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
 $('#fab').onclick=()=>tab=='p'?pf():yf();$('#q').oninput=render;$('#sf').onchange=()=>{sf=$('#sf').value;render()};
-load().then(()=>{render();if(ls('sbt'))sync(true)});
+if(new URLSearchParams(location.search).has('view'))viewer();else load().then(()=>{render();if(ls('sbt'))sync(true)});
 </script></body></html>

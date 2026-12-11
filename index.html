@@ -65,6 +65,7 @@ const pcost=p=>(p.use||[]).reduce((s,u)=>{const y=Y(u.y);return s+(y?(+u.balls?(
 const yname=y=>[y.brand,y.name,y.color].filter(Boolean).join(' ')||'(이름 없음)';
 function dlg(h){const d=$('#d');d.innerHTML=h;if(!d.open)d.showModal()}
 const closeD=()=>$('#d').close();
+const byStart=(x,z)=>String(z.start||'').localeCompare(String(x.start||''))||String(z.id||'').localeCompare(String(x.id||''));
 function render(){render0();if(tab=='s')cloudUI()}
 function render0(){applyName();
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
@@ -73,7 +74,7 @@ function render0(){applyName();
  $('#stores').innerHTML=[...new Set(D.yarns.map(y=>y.store).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
  const q=$('#q').value.trim().toLowerCase(),L=$('#list');
  if(tab=='p'){
-  const a=[...D.projects].sort((x,z)=>String(z.id).localeCompare(String(x.id))).filter(p=>(sf=='전체'||p.status==sf)&&(!q||JSON.stringify([p.name,p.type,p.notes,p.needle,p.ntype,p.gauge,p.pat,p.videos,p.start,p.end,(p.use||[]).map(u=>{const y=Y(u.y);return y?[y.brand,y.name,y.color,y.store,u.color]:[u.color]})]).toLowerCase().includes(q)));
+  const a=[...D.projects].sort(byStart).filter(p=>(sf=='전체'||p.status==sf)&&(!q||JSON.stringify([p.name,p.type,p.notes,p.needle,p.ntype,p.gauge,p.pat,p.videos,p.start,p.end,(p.use||[]).map(u=>{const y=Y(u.y);return y?[y.brand,y.name,y.color,y.store,u.color]:[u.color]})]).toLowerCase().includes(q)));
   L.innerHTML=a.length?`<div class="grid">${a.map(p=>`<div class="g1" onclick="show('${p.id}')">${p.photos&&p.photos[0]?`<img src="${p.photos[0]}">`:'🧶'}<span>${esc(p.name)}${+p.rating?' ★'+p.rating:''}</span></div>`).join('')}</div>`:'<p style="color:var(--mu)">아직 작품이 없어요. + 버튼으로 추가하세요.</p>';
  }else if(tab=='y'){
   const a=D.yarns.filter(y=>!q||JSON.stringify([y.brand,y.name,y.color,y.store,y.fiber,y.weight,y.nk,y.nc,y.gauge,y.notes,y.date,y.link,usedIn(y.id)]).toLowerCase().includes(q));
@@ -231,7 +232,7 @@ async function viewer(){
  ['.tabs','#q','#sf','#fab'].forEach(x=>$(x).style.display='none');
  const L=$('#list');L.textContent='불러오는 중…';
  try{const c=cfg(),r=await fetch(c.u+'/rest/v1/rpc/public_gallery',{method:'POST',headers:{apikey:c.k,'Content-Type':'application/json'},body:'{}'});
-  if(!r.ok)throw 0;const g=await r.json(),W=g.works;
+  if(!r.ok)throw 0;const g=await r.json(),W=g.works.sort(byStart);
   const nm=g.appName||'나의 뜨개일기';$('#ttl').textContent='🧶 '+nm;document.title=nm;
   L.innerHTML=W.length?'<div class="grid">'+W.map((p,i)=>`<div class="g1" data-i="${i}">${p.photos&&p.photos[0]?`<img src="${esc(p.photos[0])}">`:'🧶'}<span>${esc(p.name)}</span></div>`).join('')+'</div>':'<p>아직 완성작이 없어요.</p>';
   L.querySelectorAll('.g1').forEach(el=>el.onclick=()=>{const p=W[el.dataset.i],R=(k,v)=>v?`<b>${k}</b><div>${v}</div>`:'';
